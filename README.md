@@ -59,7 +59,7 @@ Plain HTML, CSS and JavaScript, with no frameworks or outside services.
 | `js/db.js` | Saving and loading, using the browser's IndexedDB storage |
 | `sw.js` | Offline use and updates |
 
-To publish a change, add 1 to `VERSION` in `sw.js`. Otherwise, installed phones won't get it.
+Versions look like `12.8`. The second number goes up with every change, and the first goes up with the first change after an upload to GitHub. To publish a change, set a new `VERSION` in `sw.js`. Otherwise, installed phones won't get it.
 
 ## Where the numbers come from
 

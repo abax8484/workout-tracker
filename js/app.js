@@ -71,7 +71,7 @@ const head = (title, { back = false, end = '' } = {}) => `<header class="${back 
 const gear = `<button class="icon" ${act('go', 'settings')} aria-label="Settings">${svg('gear')}</button>`;
 const row = (title, sub, end, a, ...x) => `<button class="row" ${act(a, ...x)}><span><b>${esc(title)}</b>${sub ? `<span class="mute small">${esc(sub)}</span>` : ''}</span>${end ? `<span class="end">${end}</span>` : ''}</button>`;
 const field = (label, control) => `<label class="field"><span>${esc(label)}</span>${control}</label>`;
-const stepper = (label, value, dn, up, input) => `<div class="stepper"><button class="step" ${dn} aria-label="Less ${esc(label)}">−</button><div><label>${esc(label)}</label><input ${input} aria-label="${esc(label)}" value="${value ?? ''}" placeholder="–" autocomplete="off"></div><button class="step" ${up} aria-label="More ${esc(label)}">+</button></div>`;
+const stepper = (label, value, dn, up, input) => `<div class="stepper"><button class="step" ${dn} aria-label="Less ${esc(label)}">−</button><label><span>${esc(label)}</span><input ${input} aria-label="${esc(label)}" value="${value ?? ''}" placeholder="–" autocomplete="off"></label><button class="step" ${up} aria-label="More ${esc(label)}">+</button></div>`;
 
 let toastTimer;
 function toast(msg, cls = '', ms = 3200) {
@@ -131,18 +131,18 @@ function pickList(q) {
   const hit = e => !raw || [e.name, ...(e.aliases || [])].some(x => x.toLowerCase().includes(raw) || words.every(w => L.norm(x).includes(w)));
   const list = allExercises().filter(hit).sort((a, b) => a.name.localeCompare(b.name));
   const exact = raw && allExercises().some(e => L.norm(e.name) === L.norm(q));
-  return (raw && !exact ? `<div class="gap" style="margin-bottom:14px">${btn(`Create “${q.trim()}”`, 'go', 'newExercise', q.trim())}</div>` : '') +
+  return (raw && !exact ? `<div class="gap" style="margin-bottom:var(--s4)">${btn(`Create “${q.trim()}”`, 'go', 'newExercise', q.trim())}</div>` : '') +
     GROUPS.map(g => {
       const r = list.filter(e => groupOf(e.id) === g);
       return r.length ? `<h2>${g}</h2><div class="list">${r.map(e => row(e.name, e.id.startsWith('lib-') ? '' : 'Your exercise', '', 'pick', e.id)).join('')}</div>` : '';
     }).join('') || '';
 }
-const pickExercise = title => sheet(`<div class="sticky"><div><h2>${esc(title)}</h2><button class="icon" ${act('pick', '')} aria-label="Close">${svg('close')}</button></div><input class="search" type="search" placeholder="Search or type a new name" aria-label="Search exercises" autocomplete="off" autocorrect="off" ${inp('search')}></div><div class="gap" style="margin:4px 0">${btn('Create my own exercise', '', 'newExercise', '')}</div><div id="picks">${pickList('')}</div>`, true);
+const pickExercise = title => sheet(`<div class="sticky"><div><h2>${esc(title)}</h2><button class="icon" ${act('pick', '')} aria-label="Close">${svg('close')}</button></div><input class="search" type="search" placeholder="Search or type a new name" aria-label="Search exercises" autocomplete="off" autocorrect="off" ${inp('search')}></div><div class="gap" style="margin:var(--s1) 0">${btn('Create my own exercise', '', 'newExercise', '')}</div><div id="picks">${pickList('')}</div>`, true);
 const exerciseForm = (e, title, button) => sheet(`<h2>${esc(title)}</h2>
   ${field('Name', `<input id="xn" value="${esc(e.name)}" maxlength="80" autocomplete="off">`)}
   ${field('Main muscle', `<select id="xg">${GROUPS.map(g => `<option ${g === L.muscleOf(e) ? 'selected' : ''}>${g}</option>`).join('')}</select>`)}
   <label class="toggle"><span><b>Bodyweight exercise</b><br><span class="mute small">Weight is optional and means added weight</span></span><input type="checkbox" id="xb" ${e.bodyweight ? 'checked' : ''}></label>
-  <div class="gap" style="margin-top:12px">${btn(button, 'go', 'exerciseOk')}${btn('Cancel', '', 'pick', '')}</div>`);
+  <div class="gap" style="margin-top:var(--s3)">${btn(button, 'go', 'exerciseOk')}${btn('Cancel', '', 'pick', '')}</div>`);
 
 /* ================= logging screen ================= */
 const W = () => (top().v === 'edit' ? edit : S.active);
@@ -251,7 +251,7 @@ const moveText = d => (d == null ? '' : d === 0 ? 'No change this month' : `${d 
 const scoreNote = id => {
   const h = power().history, i = h.findIndex(x => x.id === id); if (i < 0 || (i && h[i].kinds !== h[i - 1].kinds)) return '';
   const up = i ? Math.round((h[i].score - h[i - 1].score) * 10) / 10 : 0;
-  return i && up <= 0 ? '' : `<p class="pr" style="margin-top:12px"><span class="badge">${i ? 'Score up' : 'First score'}</span><b>Strength Score ${pts(h[i].score)}${i ? `, up ${pts(up)}` : ''}</b></p>`;
+  return i && up <= 0 ? '' : `<p class="pr" style="margin-top:var(--s3)"><span class="badge">${i ? 'Score up' : 'First score'}</span><b>Strength Score ${pts(h[i].score)}${i ? `, up ${pts(up)}` : ''}</b></p>`;
 };
 
 const more = (title, label, ...a) => `<div class="h2"><h2>${title}</h2>${label ? `<button class="link" ${act(...a)}>${label}</button>` : ''}</div>`;
@@ -282,36 +282,36 @@ function balance(p) {
     ${on.map(c => { const [x, y] = at(c.i, 112), side = [' middle', 'start', 'start', 'end', 'end'][c.i].trim(), dx = [0, -6, -14, 14, 6][c.i], ty = y + [0, 0, 10, 10, 0][c.i]; return `<text x="${(x + dx).toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${side}" class="${c.score == null ? 'off' : ''}">${c.key === 'overhead' ? 'Overhead' : c.name}</text>`; }).join('')}</svg>
     <p class="mid"><b>${hi.score - low.score < 5 ? 'Your lifts are well balanced' : `${low.name} is furthest behind`}</b><br><span class="mute small">${hi.score - low.score < 5 ? 'All within 5 points of each other' : `${hi.name} is your strongest, ${pts(hi.score - low.score)} points ahead`}${none ? `. ${plural(none, 'kind')} of lift not scored yet` : ''}</span></p>`;
 }
-const setupScore = () => `<div class="card"><p class="mute" style="margin-bottom:12px">One number for how strong you are for your size.${S.profile ? ' You\'re nearly set up.' : ' Answer a few questions to get yours.'}</p>${S.profile ? btn('Finish setting up', '', 'go', 'score') : btn('Get my score', '', 'questions')}</div>`;
+const setupScore = () => `<div class="card"><p class="mute" style="margin-bottom:var(--s3)">One number for how strong you are for your size.${S.profile ? ' You\'re nearly set up.' : ' Answer a few questions to get yours.'}</p>${S.profile ? btn('Finish setting up', '', 'go', 'score') : btn('Get my score', '', 'questions')}</div>`;
 
 const V = {
   score() {
     const p = power(), pf = S.profile, about = `<details class="card about"><summary>How this works</summary><p>Each kind of lift is scored from your best set in its latest 90 days, using an estimated 1-rep max. DOTS, a powerlifting formula, adjusts it for body weight and sex, and an age table adjusts it for age.</p><p>Squat, deadlift and bench count for a quarter each. Overhead press and pull count for an eighth each, and are rougher estimates.</p><p>Counted lifts: back and front squat, deadlift, barbell bench (flat or incline), dips, overhead press, pull-ups, chin-ups and barbell rows. Machines and dumbbells don't convert reliably, so they aren't counted.</p><p>It's a guide to your own progress, not a ranking.</p></details>`;
     if (p.now == null) {
       const left = SC.NEEDED - p.have.length, step = (ok, t) => `<div class="row"><span><b>${t}</b></span>${ok ? `<span class="st on" aria-label="Done">${svg('tick')}</span>` : '<span class="end">Needed</span>'}</div>`;
-      return head('Strength Score', { back: true }) + `<p class="lead" style="margin-bottom:16px">One number from 0 to 100 for how strong you are for your size.</p>
+      return head('Strength Score', { back: true }) + `<p class="lead" style="margin-bottom:var(--s4)">One number from 0 to 100 for how strong you are for your size.</p>
         <div class="list">${step(pf?.sex, 'Strength standards')}${step(pf?.body, 'Body weight')}${step(left <= 0, `${SC.NEEDED} kinds of lift (you have ${p.have.length})`)}</div>
-        <p class="mute small" style="margin:8px 0 14px">Squat, deadlift, bench, overhead press and pull each count as one kind. Log them, or enter your best in the questions.</p>
-        <div class="gap">${pf && !pf.sex ? btn('Choose strength standards', 'go big', 'setSex') : pf && !pf.body ? btn('Add body weight', 'go big', 'setBody') : btn(pf ? 'Update my answers' : 'Answer the questions', 'go big', 'questions')}</div><div style="margin-top:20px">${about}</div>`;
+        <p class="mute small" style="margin:var(--s2) 0 var(--s4)">Squat, deadlift, bench, overhead press and pull each count as one kind. Log them, or enter your best in the questions.</p>
+        <div class="gap">${pf && !pf.sex ? btn('Choose strength standards', 'go big', 'setSex') : pf && !pf.body ? btn('Add body weight', 'go big', 'setBody') : btn(pf ? 'Update my answers' : 'Answer the questions', 'go big', 'questions')}</div><div style="margin-top:var(--s5)">${about}</div>`;
     }
     const next = SC.nextLevel(p.now), weak = SC.CATS.filter(c => p.cats[c.key]).sort((a, b) => p.cats[a.key].score - p.cats[b.key].score)[0], none = SC.CATS.filter(c => !p.cats[c.key]);
     const idea = suggestOne(p.cats[weak.key].exId), stale = daysAgo(pf.log.at(-1)?.at || pf.at) > 60;
-    return head('Strength Score', { back: true }) + `<div class="hero">${pts(p.now)}</div><p class="lead"><b>${SC.scoreLevel(p.now)}</b>${next ? `. ${pts(next[0] - p.now)} more to ${next[1]}` : ''}.</p><p class="mute small" style="margin-bottom:16px">${moveText(scoreMove(p))}</p>
+    return head('Strength Score', { back: true }) + `<div class="hero">${pts(p.now)}</div><p class="lead"><b>${SC.scoreLevel(p.now)}</b>${next ? `. ${pts(next[0] - p.now)} more to ${next[1]}` : ''}.</p><p class="mute small" style="margin-bottom:var(--s4)">${moveText(scoreMove(p))}</p>
       ${liftRows(p)}
-      ${none.length ? `<p class="mute small" style="margin-top:8px">Your score uses the ${SC.CATS.length - none.length} kinds of lift you have. It can move either way when you add another.</p>` : ''}
-      <h2>Work on next</h2><p class="mute" style="margin-bottom:10px">${weak.name} is your lowest score${idea ? ', so it has the most room to grow. A good step toward its next milestone:' : '.'}</p>${idea ? `<div class="list">${targetRow(idea)}</div>` : ''}
+      ${none.length ? `<p class="mute small" style="margin-top:var(--s2)">Your score uses the ${SC.CATS.length - none.length} kinds of lift you have. It can move either way when you add another.</p>` : ''}
+      <h2>Work on next</h2><p class="mute" style="margin-bottom:var(--s3)">${weak.name} is your lowest score${idea ? ', so it has the most room to grow. A good step toward its next milestone:' : '.'}</p>${idea ? `<div class="list">${targetRow(idea)}</div>` : ''}
       ${p.history.length > 1 ? `<h2>Over time</h2><section class="card"><div id="chart"></div></section>` : ''}
-      <h2>Used for your score</h2><div class="list">${row(`Body weight: ${n(pf.body)} lbs`, stale ? 'Is this still right?' : 'Updated ' + date(pf.log.at(-1)?.at || pf.at), 'Update', 'setBody')}${row(`Strength standards: ${pf.sex === 'm' ? 'Men\'s' : 'Women\'s'}`, '', 'Change', 'setSex')}${row('Your answers', 'Age and best lifts', 'Update', 'questions')}</div><div style="margin-top:12px">${about}</div>`;
+      <h2>Used for your score</h2><div class="list">${row(`Body weight: ${n(pf.body)} lbs`, stale ? 'Is this still right?' : 'Updated ' + date(pf.log.at(-1)?.at || pf.at), 'Update', 'setBody')}${row(`Strength standards: ${pf.sex === 'm' ? 'Men\'s' : 'Women\'s'}`, '', 'Change', 'setSex')}${row('Your answers', 'Age and best lifts', 'Update', 'questions')}</div><div style="margin-top:var(--s3)">${about}</div>`;
   },
   lift({ id }) {
     const p = power(), c = SC.CATS.find(c => c.key === id), all = p.steps(id);
     if (!c || !all.length) return missing();
     const x = p.cats[id], exId = all[0].exId, next = all.find(m => !m.hit);
-    return head(c.name, { back: true }) + (x ? `<div class="hero">${pts(x.score)}</div><p class="lead"><b>${SC.scoreLevel(x.score)}</b>, from ${esc(exName(exId))} ${x.set.r ? esc(setText(x.set, x.lift.body)) : '0 reps'}.</p><div style="margin:12px 0 20px">${levelBar(x.score, c.name + ' score')}</div>`
-      : `<p class="lead" style="margin-bottom:16px">Not scored yet. Log ${esc(exName(exId))}, or add it to your answers, and it starts counting.</p>`) +
+    return head(c.name, { back: true }) + (x ? `<div class="hero">${pts(x.score)}</div><p class="lead"><b>${SC.scoreLevel(x.score)}</b>, from ${esc(exName(exId))} ${x.set.r ? esc(setText(x.set, x.lift.body)) : '0 reps'}.</p><div style="margin:var(--s3) 0 var(--s5)">${levelBar(x.score, c.name + ' score')}</div>`
+      : `<p class="lead" style="margin-bottom:var(--s4)">Not scored yet. Log ${esc(exName(exId))}, or add it to your answers, and it starts counting.</p>`) +
       `<h2>Milestones</h2><div class="list">${all.map(m => `<div class="row step-row${m === next ? ' now' : ''}"><span><b>${m.name}</b><span class="${m === next ? '' : 'mute '}small">${m === next ? 'Next: ' : ''}${stepText(m)}${m.hit ? ' · Reached' + (m.when ? ' ' + date(m.when) : '') : ''}</span></span>${m.hit ? `<span class="st on" aria-label="Reached">${svg('tick')}</span>` : `<span class="end">${m.at}</span>`}</div>`).join('')}</div>
-      <p class="mute small" style="margin-top:8px">For ${esc(exName(exId))} at ${n(S.profile.body)} lbs body weight. ${x && !all[0].body ? 'More weight for fewer reps, or less for more, counts too. ' : ''}These move if your body weight or age changes.</p>
-      ${stats().ex[exId] ? `<div class="gap" style="margin-top:16px">${btn('See ' + exName(exId) + ' history', '', 'go', 'exercise', exId)}</div>` : ''}`;
+      <p class="mute small" style="margin-top:var(--s2)">For ${esc(exName(exId))} at ${n(S.profile.body)} lbs body weight. ${x && !all[0].body ? 'More weight for fewer reps, or less for more, counts too. ' : ''}These move if your body weight or age changes.</p>
+      ${stats().ex[exId] ? `<div class="gap" style="margin-top:var(--s4)">${btn('See ' + exName(exId) + ' history', '', 'go', 'exercise', exId)}</div>` : ''}`;
   },
   home() {
     const p = nowProgram(), w = S.active, sets = w ? w.entries.flatMap(e => e.sets) : [], done = sets.filter(s => s.done).length;
@@ -326,14 +326,14 @@ const V = {
       const { next, done } = L.programPlace(p, S.workouts), all = p.weeks.reduce((a, x) => a + x.days.length, 0), line = progressLine(done.size, all, 'Program progress') + `<p class="mute small">${done.size} of ${plural(all, 'workout')} done</p>`, day = next && p.weeks[next.w].days[next.d];
       const other = btn('Do a different workout', '', 'other');
       h += next ? card(`Next up · ${p.weeks[next.w].name}, day ${next.d + 1}`, day.name, from + line + exLines(day.items.map(i => [withLabel(i.exId, '', i.label), i.reps ? `${i.sets} × ${i.reps}` : plural(i.sets, 'set')])), btn('Start workout', 'go big', 'startDay', p.id, next.w, next.d) + other)
-        : card('Program done', 'You did it', from + line + '<p style="margin:8px 0">You finished every workout. Start it over or pick another one.</p>', btn('Start the program over', 'go big', 'restartProgram', p.id) + other);
+        : card('Program done', 'You did it', from + line + '<p style="margin:var(--s2) 0">You finished every workout. Start it over or pick another one.</p>', btn('Start the program over', 'go big', 'restartProgram', p.id) + other);
     } else h += card('No program yet', 'Ready to lift', '<p class="mute">Follow a program, or pick exercises as you go.</p>', btn('Add a program', 'go big', 'go', 'import') + (S.routines.length ? btn('Start a routine', '', 'other') : '') + btn('Start an empty workout', '', 'startEmpty'));
     const pw = power();
     return h + (pw.now != null ? `<button class="card scorecard" ${act('go', 'score')}><strong class="num">${pts(pw.now)}</strong><span><b>Strength Score</b><br><span class="mute small">${SC.scoreLevel(pw.now)}${scoreMove(pw) ? ', ' + moveText(scoreMove(pw)).toLowerCase() : ''}</span></span>${svg('next')}</button>` : more('Strength Score') + setupScore());
   },
   muscles() {
     const seen = lastWorked(), all = GROUPS.filter(g => g !== 'Other');
-    return head('Rest days', { back: true }) + `<p class="mute" style="margin-bottom:12px">Days since you last trained each muscle.</p><div class="list">${all.filter(g => seen[g]).sort((a, b) => seen[a] - seen[b]).map(g => `<div class="row"><span><b>${g}</b><span class="mute small">${fullDate(seen[g])}</span></span><strong class="num" style="font-size:28px;font-weight:800">${Math.max(0, daysAgo(seen[g]))}</strong></div>`).join('')}${all.filter(g => !seen[g]).map(g => `<div class="row"><span><b>${g}</b></span><span class="end">Not yet</span></div>`).join('')}</div>`;
+    return head('Rest days', { back: true }) + `<p class="mute" style="margin-bottom:var(--s3)">Days since you last trained each muscle.</p><div class="list">${all.filter(g => seen[g]).sort((a, b) => seen[a] - seen[b]).map(g => `<div class="row"><span><b>${g}</b><span class="mute small">${fullDate(seen[g])}</span></span><strong class="num" style="font-size:var(--t-stat);font-weight:var(--heavy)">${Math.max(0, daysAgo(seen[g]))}</strong></div>`).join('')}${all.filter(g => !seen[g]).map(g => `<div class="row"><span><b>${g}</b></span><span class="end">Not yet</span></div>`).join('')}</div>`;
   },
   questions() {
     const f = ui.pf, i = ui.step, q = QUESTIONS[i], lift = L.MAJORS.find(m => m.key === q.key), up = q.key === 'pullup', last = i === QUESTIONS.length - 1;
@@ -352,7 +352,7 @@ const V = {
     const sets = w.entries.flatMap(e => e.sets), done = sets.filter(s => s.done).length, all = sets.length > 0 && done === sets.length;
     return head(w.name, { back: true, end: `<button class="icon" ${act('workoutMenu')} aria-label="Workout options">${svg('more')}</button>` }) +
       `<div class="meter"><span class="num">${done} of ${plural(sets.length, 'set')}</span>${bar(done, sets.length, 'Sets done')}</div>` + (ui.update ? notices() : '') + logCards(w) +
-      `<div class="gap" style="margin-top:14px">${btn('Add exercise', '', 'addEntry')}${btn('Finish workout', (all ? 'go ' : '') + 'big', 'finish')}</div>`;
+      `<div class="gap">${btn('Add exercise', '', 'addEntry')}${btn('Finish workout', (all ? 'go ' : '') + 'big', 'finish')}</div>`;
   },
   plans() {
     const now = nowProgram(), groups = L.bySource(S.programs), named = groups.some(g => g.source);
@@ -366,22 +366,22 @@ const V = {
     return head('Programs', { end: gear }) + `<div class="two">${btn('Add program', 'go', 'go', 'import')}${btn('Create routine', '', 'newRoutine')}</div>
       <div class="chips">${tabs.map(([k, l]) => `<button ${act('filter', k)} aria-pressed="${k === on}">${esc(l)}</button>`).join('')}</div>` +
       (list.length ? list.join('') : `<p class="empty">${on === 'routines' ? 'Save the workouts you repeat, like Push Day, and start them with one tap.' : 'Turn a program PDF into workouts you can follow week by week, or create a routine of your own.'}</p>`) +
-      (on === 'all' && groups.some(g => !g.source) ? `<p class="mute small" style="margin-top:12px">To filter programs by coach or brand, open one and tap Set source.</p>` : '');
+      (on === 'all' && groups.some(g => !g.source) ? `<p class="mute small" style="margin-top:var(--s3)">To filter programs by coach or brand, open one and tap Set source.</p>` : '');
   },
   routine({ id }) {
     const r = S.routines.find(r => r.id === id);
     if (!r) return missing();
     return head('Edit routine', { back: true }) + field('Name', `<input value="${esc(r.name)}" maxlength="80" autocomplete="off" ${inp('dayName')}>`) + items(r) +
-      `<div class="gap" style="margin-top:20px">${btn('Start this workout', 'go big', 'startRoutine', id)}${btn('Make a copy', '', 'copyRoutine', id)}${btn('Delete routine', 'bad', 'delRoutine', id)}</div>`;
+      `<div class="gap" style="margin-top:var(--s5)">${btn('Start this workout', 'go big', 'startRoutine', id)}${btn('Make a copy', '', 'copyRoutine', id)}${btn('Delete routine', 'bad', 'delRoutine', id)}</div>`;
   },
   program({ id }) {
     const p = S.programs.find(p => p.id === id);
     if (!p) return missing();
     const place = L.programPlace(p, S.workouts);
     const w = Math.min(ui.week[id] ?? place.next?.w ?? 0, p.weeks.length - 1);
-    return head(p.name, { back: true }) + (p.source ? `<p style="margin:-6px 0 8px;font-weight:700">${esc(p.source)}</p>` : '') + (p.notes ? `<p class="mute" style="margin-bottom:12px">${esc(p.notes)}</p>` : '') + weekTabs(p, w, id) +
+    return head(p.name, { back: true }) + (p.source ? `<p style="margin:calc(-1 * var(--s2)) 0 var(--s2);font-weight:var(--strong)">${esc(p.source)}</p>` : '') + (p.notes ? `<p class="mute" style="margin-bottom:var(--s3)">${esc(p.notes)}</p>` : '') + weekTabs(p, w, id) +
       `<div class="list">${p.weeks[w].days.map((d, i) => `<div class="split">${row(d.name, plural(d.items.length, 'exercise') + (place.done.has(w + '.' + i) ? ', done' : ''), '', 'go', 'day', id, w, i)}${btn(place.done.has(w + '.' + i) ? 'Repeat' : 'Start', place.next && place.next.w === w && place.next.d === i ? 'go' : '', 'startDay', id, w, i)}</div>`).join('')}</div>` +
-      `<div class="gap" style="margin-top:20px">${place.begun ? btn('Start the program over', '', 'restartProgram', id) : ''}${btn(p.source ? 'Change source' : 'Set source', '', 'setSource', id)}${btn('Rename program', '', 'renameProgram', id)}${btn('Delete program', 'bad', 'delProgram', id)}</div>`;
+      `<div class="gap" style="margin-top:var(--s5)">${place.begun ? btn('Start the program over', '', 'restartProgram', id) : ''}${btn(p.source ? 'Change source' : 'Set source', '', 'setSource', id)}${btn('Rename program', '', 'renameProgram', id)}${btn('Delete program', 'bad', 'delProgram', id)}</div>`;
   },
   day({ id, w, d }) {
     const p = prog(id), day = p?.weeks[w]?.days[d];
@@ -389,24 +389,24 @@ const V = {
     const same = sameLater(p, +w, +d);
     return head(p.weeks[w].name, { back: true }) + field('Name', `<input value="${esc(day.name)}" maxlength="80" autocomplete="off" ${inp('dayName')}>`) +
       (same.length ? `<div class="note"><b>Make the same change later on?</b><p class="small">${esc(same.map(i => p.weeks[i].name).join(', '))} had this same workout.</p>${btn('Change ' + (same.length > 1 ? 'those weeks' : 'that week') + ' too', 'go', 'spread')}</div>` : '') + items(day) +
-      (id === 'draft' ? `<div class="gap" style="margin-top:20px">${btn('Back to preview', '', 'back')}</div>` : `<div class="gap" style="margin-top:20px">${btn('Start this workout', 'go big', 'startDay', id, w, d)}</div>`);
+      (id === 'draft' ? `<div class="gap" style="margin-top:var(--s5)">${btn('Back to preview', '', 'back')}</div>` : `<div class="gap" style="margin-top:var(--s5)">${btn('Start this workout', 'go big', 'startDay', id, w, d)}</div>`);
   },
   import() {
-    return head('Add program', { back: true }) + `<section class="card"><h3>1. Get the instructions</h3><p class="mute small" style="margin:6px 0 12px">Copy them, open the Claude app, attach your program PDF, paste, and send.</p>${btn('Copy instructions', 'go', 'copyPrompt')}</section>
-      <section class="card"><h3>2. Bring back the answer</h3><p class="mute small" style="margin:6px 0 12px">Copy Claude's whole answer and paste it here, or choose a program file.</p>
+    return head('Add program', { back: true }) + `<section class="card"><h3>1. Get the instructions</h3><p class="mute small" style="margin:var(--s2) 0 var(--s3)">Copy them, open the Claude app, attach your program PDF, paste, and send.</p>${btn('Copy instructions', 'go', 'copyPrompt')}</section>
+      <section class="card"><h3>2. Bring back the answer</h3><p class="mute small" style="margin:var(--s2) 0 var(--s3)">Copy Claude's whole answer and paste it here, or choose a program file.</p>
       ${field('Claude\'s answer', `<textarea id="paste" placeholder="Paste here" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>`)}
       <div class="gap">${btn('Check this program', '', 'readPaste')}${btn('Choose a program file', '', 'fileProgram')}</div></section>
-      <p class="mute small" style="margin-top:14px">You can check everything before it's saved. This step needs internet; the rest of the app doesn't.</p>`;
+      <p class="mute small" style="margin-top:var(--s4)">You can check everything before it's saved. This step needs internet; the rest of the app doesn't.</p>`;
   },
   preview() {
     if (!draft) return missing();
     const p = draft.program, w = Math.min(ui.week.draft ?? 0, p.weeks.length - 1), used = usedNew();
     return head('Check program', { back: true }) + field('Name', `<input value="${esc(p.name)}" maxlength="100" autocomplete="off" ${inp('draftName')}>`) +
-      `<div class="list" style="margin-bottom:14px">${row('Source', p.source || 'The coach or brand it\'s from', p.source ? 'Change' : 'Set', 'setSource', 'draft')}</div>` +
-      `<p class="mute small" style="margin-bottom:12px">${plural(p.weeks.length, 'week')}, ${plural(p.weeks.reduce((a, x) => a + x.days.length, 0), 'workout')}. Tap a workout to check or fix it.</p>` + weekTabs(p, w, 'draft') +
+      `<div class="list" style="margin-bottom:var(--s4)">${row('Source', p.source || 'The coach or brand it\'s from', p.source ? 'Change' : 'Set', 'setSource', 'draft')}</div>` +
+      `<p class="mute small" style="margin-bottom:var(--s3)">${plural(p.weeks.length, 'week')}, ${plural(p.weeks.reduce((a, x) => a + x.days.length, 0), 'workout')}. Tap a workout to check or fix it.</p>` + weekTabs(p, w, 'draft') +
       `<div class="list">${p.weeks[w].days.map((d, i) => row(d.name, d.items.map(x => exName(x.exId)).join(', '), '', 'go', 'day', 'draft', w, i)).join('')}</div>` +
-      (used.length ? `<h2>New exercises</h2><p class="mute small" style="margin:-4px 0 10px">These aren't in your list yet and will be added. If one is really an exercise you already have, tap it to match them.</p><div class="list">${used.map(e => row(e.name, e.bodyweight ? 'Bodyweight' : '', 'Match', 'match', e.id)).join('')}</div>` : '') +
-      `<div class="gap" style="margin-top:20px">${btn('Save program', 'go big', 'saveDraft')}${btn('Discard', 'bad', 'dropDraft')}</div>`;
+      (used.length ? `<h2>New exercises</h2><p class="mute small" style="margin:calc(-1 * var(--s1)) 0 var(--s3)">These aren't in your list yet and will be added. If one is really an exercise you already have, tap it to match them.</p><div class="list">${used.map(e => row(e.name, e.bodyweight ? 'Bodyweight' : '', 'Match', 'match', e.id)).join('')}</div>` : '') +
+      `<div class="gap" style="margin-top:var(--s5)">${btn('Save program', 'go big', 'saveDraft')}${btn('Discard', 'bad', 'dropDraft')}</div>`;
   },
   progress() {
     const { prs } = stats(), p = power(), from = L.weekStart(Date.now()), week = S.workouts.filter(w => w.start >= from);
@@ -427,7 +427,7 @@ const V = {
     const rest = S.exercises.filter(e => !h[e.id]).sort((a, b) => a.name.localeCompare(b.name));
     return head('Exercises', { back: true }) +
       (ids.length ? `<div class="list">${ids.map(id => { const b = h[id].best, k = b.weight ? 'weight' : 'reps'; return row(exName(id), plural(h[id].sessions.length, 'workout') + ', last ' + date(h[id].sessions.at(-1).start), b[k] ? `<span class="num">${esc(recText(k, b[k], isBW(id)))}</span><br><span class="small">best</span>` : '', 'go', 'exercise', id); }).join('')}</div>` : `<p class="empty">Finish a workout and each exercise shows up here with its chart and records.</p>`) +
-      (rest.length ? !ui.rest ? `<div class="gap" style="margin-top:20px">${btn(`Show ${plural(rest.length, 'exercise')} not logged yet`, '', 'showRest')}</div>` : `<h2>Your exercises, not logged yet</h2><div class="list">${rest.map(e => row(e.name, L.muscleOf(e), '', 'go', 'exercise', e.id)).join('')}</div>` : '');
+      (rest.length ? !ui.rest ? `<div class="gap" style="margin-top:var(--s5)">${btn(`Show ${plural(rest.length, 'exercise')} not logged yet`, '', 'showRest')}</div>` : `<h2>Your exercises, not logged yet</h2><div class="list">${rest.map(e => row(e.name, L.muscleOf(e), '', 'go', 'exercise', e.id)).join('')}</div>` : '');
   },
   exercise({ id }) {
     const h = stats().ex[id], bw = isBW(id), mine = S.exercises.some(e => e.id === id);
@@ -440,7 +440,7 @@ const V = {
         <section class="card"><div class="seg">${metrics.map(([k, l]) => `<button ${act('metric', k)} aria-pressed="${k === ui.metric}">${l}</button>`).join('')}</div><div id="chart"></div></section>
         <h2>Every workout</h2><div class="list">${[...h.sessions].reverse().map(s => row(fullDate(s.start), setsText(s.sets, bw), '', 'go', 'session', s.id)).join('')}</div>`;
     } else body = `<p class="empty">Nothing logged yet.</p>`;
-    return head(exName(id), { back: true }) + body + (mine ? `<div class="gap" style="margin-top:20px">${btn('Edit exercise', '', 'editExercise', id)}${h || inUse(id) ? '' : btn('Delete exercise', 'bad', 'delExercise', id)}</div>` : '');
+    return head(exName(id), { back: true }) + body + (mine ? `<div class="gap" style="margin-top:var(--s5)">${btn('Edit exercise', '', 'editExercise', id)}${h || inUse(id) ? '' : btn('Delete exercise', 'bad', 'delExercise', id)}</div>` : '');
   },
   history() {
     const list = [...S.workouts].sort(L.byStart).reverse(), { prs } = stats();
@@ -458,37 +458,37 @@ const V = {
     if (!w) return missing();
     const prs = stats().prs[id] || [], sets = w.entries.flatMap(e => e.sets), vol = L.volume(sets), safe = !notBackedUp().includes(w), offer = fresh && S.settings.backup && !safe;
     return head(fresh ? 'Workout saved' : w.name, { back: true }) +
-      `<section class="card">${fresh ? `<h3>${esc(w.name)}</h3>` : ''}<p class="mute">${fullDate(w.start)}, ${time(w.start)}</p><div class="trio num tight" style="margin-top:12px">${[[sets.length, sets.length === 1 ? 'set' : 'sets'], ...(mins(w) ? [[mins(w), 'min']] : []), ...(vol ? [[short(vol), 'lbs total']] : [])].map(([v, l]) => `<span><strong>${v}</strong><br><small>${l}</small></span>`).join('')}</div>
-      ${scoreNote(id)}${prs.length ? `<div style="margin-top:12px">${prs.map(p => `<p class="pr"><span class="badge">Record</span><span><b>${esc(exName(p.exId))}</b><br>${L.KINDS[p.kind]}: ${esc(recText(p.kind, p, isBW(p.exId)))}</span></p>`).join('')}</div>` : ''}${w.notes ? `<p style="margin-top:12px;white-space:pre-wrap">${esc(w.notes)}</p>` : ''}</section>` +
-      (fresh ? `<div class="gap" style="margin-top:16px">${offer ? btn('Back up now', 'go big', 'export') + `<p class="mute small">${isIOS ? 'Choose Save to Files, then iCloud Drive. ' : ''}You can turn this off in Settings.</p>` : safe ? '<p class="mute">This workout is in your latest backup.</p>' : ''}${btn('Done', offer ? '' : 'go big', 'back')}</div>` : '') +
+      `<section class="card">${fresh ? `<h3>${esc(w.name)}</h3>` : ''}<p class="mute">${fullDate(w.start)}, ${time(w.start)}</p><div class="trio num tight" style="margin-top:var(--s3)">${[[sets.length, sets.length === 1 ? 'set' : 'sets'], ...(mins(w) ? [[mins(w), 'min']] : []), ...(vol ? [[short(vol), 'lbs total']] : [])].map(([v, l]) => `<span><strong>${v}</strong><br><small>${l}</small></span>`).join('')}</div>
+      ${scoreNote(id)}${prs.length ? `<div style="margin-top:var(--s3)">${prs.map(p => `<p class="pr"><span class="badge">Record</span><span><b>${esc(exName(p.exId))}</b><br>${L.KINDS[p.kind]}: ${esc(recText(p.kind, p, isBW(p.exId)))}</span></p>`).join('')}</div>` : ''}${w.notes ? `<p style="margin-top:var(--s3);white-space:pre-wrap">${esc(w.notes)}</p>` : ''}</section>` +
+      (fresh ? `<div class="gap" style="margin-top:var(--s4)">${offer ? btn('Back up now', 'go big', 'export') + `<p class="mute small">${isIOS ? 'Choose Save to Files, then iCloud Drive. ' : ''}You can turn this off in Settings.</p>` : safe ? '<p class="mute">This workout is in your latest backup.</p>' : ''}${btn('Done', offer ? '' : 'go big', 'back')}</div>` : '') +
       `<h2>Exercises</h2><div class="list">${w.entries.map(e => row(exName(e.exId, e.name) + (e.label ? ` (${e.label})` : ''), setsText(e.sets, isBW(e.exId)), '', 'go', 'exercise', e.exId)).join('')}</div>` +
-      `<div class="gap" style="margin-top:20px">${btn('Edit workout', '', 'editWorkout', id)}${btn('Delete workout', 'bad', 'delWorkout', id)}</div>`;
+      `<div class="gap" style="margin-top:var(--s5)">${btn('Edit workout', '', 'editWorkout', id)}${btn('Delete workout', 'bad', 'delWorkout', id)}</div>`;
   },
   edit() {
     if (!edit) return missing();
     const d = new Date(edit.start - new Date(edit.start).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     return head('Edit workout', { back: true }) + field('Name', `<input value="${esc(edit.name)}" maxlength="100" autocomplete="off" ${inp('editName')}>`) + field('Date and time', `<input type="datetime-local" value="${d}" ${inp('editDate')}>`) +
-      logCards(edit) + `<div style="margin-top:14px">${field('Notes', `<textarea ${inp('editNotes')}>${esc(edit.notes)}</textarea>`)}</div><div class="gap">${btn('Add exercise', '', 'addEntry')}${btn('Save changes', 'go big', 'saveEdit')}${btn('Cancel', '', 'back')}</div>`;
+      logCards(edit) + `<div style="margin-top:var(--s4)">${field('Notes', `<textarea ${inp('editNotes')}>${esc(edit.notes)}</textarea>`)}</div><div class="gap">${btn('Add exercise', '', 'addEntry')}${btn('Save changes', 'go big', 'saveEdit')}${btn('Cancel', '', 'back')}</div>`;
   },
   settings() {
     const s = S.settings, seg = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button ${act('setting', k, v)} aria-pressed="${String(s[k]) === String(v)}">${l}</button>`).join('')}</div>`;
     return head('Settings', { back: true }) + (ui.update ? notices() : '') +
-      `<section class="card"><h3 style="margin-bottom:10px">Appearance</h3>${seg('theme', [['auto', 'Match phone'], ['light', 'Light'], ['dark', 'Dark']])}<h3 style="margin:20px 0 10px">Color</h3><div class="swatches">${[['orange', 'Orange', '#ff5a1f'], ['yellow', 'Yellow', '#ffd21f'], ['red', 'Red', '#dc2127'], ['blue', 'Blue', '#1f5ff5']].map(([v, l, c]) => `<button ${act('setting', 'accent', v)} aria-pressed="${s.accent === v}"><i style="background:${c}"></i>${l}</button>`).join('')}</div></section>
+      `<section class="card"><h3 style="margin-bottom:var(--s3)">Appearance</h3>${seg('theme', [['auto', 'Match phone'], ['light', 'Light'], ['dark', 'Dark']])}<h3 style="margin:var(--s5) 0 var(--s3)">Color</h3><div class="swatches">${[['orange', 'Orange', 'var(--orange)'], ['yellow', 'Yellow', 'var(--yellow)'], ['red', 'Red', 'var(--red)'], ['blue', 'Blue', 'var(--blue)']].map(([v, l, c]) => `<button ${act('setting', 'accent', v)} aria-pressed="${s.accent === v}"><i style="background:${c}"></i>${l}</button>`).join('')}</div></section>
       <section class="card"><label class="toggle"><span><b>Rest timer</b><br><span class="mute small">Starts when you finish a set</span></span><input type="checkbox" ${inp('timerOn')} ${s.timer ? 'checked' : ''}></label>
-      ${s.timer ? `<div class="stepper" style="margin:10px 0 6px"><button class="step" ${act('rest', -15)} aria-label="Shorter rest">−</button><div style="text-align:center"><label>Rest time</label><strong class="num" style="font-size:32px;line-height:1.1;font-weight:800">${clock(s.rest)}</strong></div><button class="step" ${act('rest', 15)} aria-label="Longer rest">+</button></div><p class="mute small">Programs with their own rest times use those instead. The timer can't alert you while your phone is locked.</p>` : ''}</section>
-      <div class="list" style="margin:12px 0">${row('Weekly target: ' + plural(s.days, 'day'), 'Weeks that reach it count toward your streak', 'Change', 'setDays')}</div>
-      <section class="card"><h3 style="margin-bottom:10px">Weight + and − buttons change by</h3>${seg('step', [[2.5, '2.5 lbs'], [5, '5 lbs'], [10, '10 lbs']])}</section>
-      <section class="card"><h3>Backup</h3><p class="mute small" style="margin:6px 0 12px">Saves everything to one file: workouts, routines, programs, strength answers and settings. Keep it in iCloud Drive or email it to yourself. ${S.meta.lastBackup ? 'Last backup: ' + fullDate(S.meta.lastBackup) + '.' : 'No backup made yet.'}</p>
-      <label class="toggle" style="margin-bottom:12px"><span><b>Offer after each workout</b><br><span class="mute small">Shows a Back up now button when you finish</span></span><input type="checkbox" ${inp('backupOn')} ${s.backup ? 'checked' : ''}></label>
+      ${s.timer ? `<div class="stepper" style="margin:var(--s3) 0 var(--s2)"><button class="step" ${act('rest', -15)} aria-label="Shorter rest">−</button><div style="text-align:center"><span>Rest time</span><strong class="num" style="font-size:var(--t-page);line-height:var(--lead-tight);font-weight:var(--heavy)">${clock(s.rest)}</strong></div><button class="step" ${act('rest', 15)} aria-label="Longer rest">+</button></div><p class="mute small">Programs with their own rest times use those instead. The timer can't alert you while your phone is locked.</p>` : ''}</section>
+      <div class="list" style="margin:var(--s3) 0">${row('Weekly target: ' + plural(s.days, 'day'), 'Weeks that reach it count toward your streak', 'Change', 'setDays')}</div>
+      <section class="card"><h3 style="margin-bottom:var(--s3)">Weight + and − buttons change by</h3>${seg('step', [[2.5, '2.5 lbs'], [5, '5 lbs'], [10, '10 lbs']])}</section>
+      <section class="card"><h3>Backup</h3><p class="mute small" style="margin:var(--s2) 0 var(--s3)">Saves everything to one file: workouts, routines, programs, strength answers and settings. Keep it in iCloud Drive or email it to yourself. ${S.meta.lastBackup ? 'Last backup: ' + fullDate(S.meta.lastBackup) + '.' : 'No backup made yet.'}</p>
+      <label class="toggle" style="margin-bottom:var(--s3)"><span><b>Offer after each workout</b><br><span class="mute small">Shows a Back up now button when you finish</span></span><input type="checkbox" ${inp('backupOn')} ${s.backup ? 'checked' : ''}></label>
       <div class="gap">${btn('Export backup', 'go', 'export')}${btn('Import backup', '', 'import')}${S.meta.undo ? btn('Undo last import', '', 'undoImport') : ''}</div></section>
-      <section class="card"><h3>Storage</h3><p class="mute small" style="margin-top:6px">${plural(S.workouts.length, 'workout')} saved on this device. ${ui.persisted ? 'Persistent storage is on, so your phone won\'t clear your data to free up space.' : 'Persistent storage isn\'t on yet. Your data is saved, but your phone could clear it if you run very low on space, so keep a recent backup.'} Deleting the app from your Home Screen can delete your data.</p>${ui.persisted ? '' : `<div class="gap" style="margin-top:12px">${btn('Ask for persistent storage', '', 'persist')}</div>`}</section>
-      <p class="mute small" style="text-align:center;margin-top:18px">${ui.version ? 'Version ' + esc(ui.version) : ''}</p>`;
+      <section class="card"><h3>Storage</h3><p class="mute small" style="margin-top:var(--s2)">${plural(S.workouts.length, 'workout')} saved on this device. ${ui.persisted ? 'Persistent storage is on, so your phone won\'t clear your data to free up space.' : 'Persistent storage isn\'t on yet. Your data is saved, but your phone could clear it if you run very low on space, so keep a recent backup.'} Deleting the app from your Home Screen can delete your data.</p>${ui.persisted ? '' : `<div class="gap" style="margin-top:var(--s3)">${btn('Ask for persistent storage', '', 'persist')}</div>`}</section>
+      <p class="mute small" style="text-align:center;margin-top:var(--s5)">${ui.version ? 'Version ' + esc(ui.version) : ''}</p>`;
   },
 };
 const missing = () => head('Not found', { back: true }) + `<p class="empty">This has been deleted.</p>`;
 const prog = id => (id === 'draft' ? draft?.program : S.programs.find(p => p.id === id));
 const weekTabs = (p, w, id) => (p.weeks.length < 2 ? `<h2>${esc(p.weeks[0].name)}</h2>` : `<div class="weeks">${p.weeks.map((x, i) => `<button ${act('week', id, i)} aria-pressed="${i === w}">${esc(p.weeks.length > 5 ? x.name.replace(/^Week /, 'Wk ') : x.name)}</button>`).join('')}</div>`);
-const items = d => `<h2>Exercises</h2>` + (d.items.length ? `<div class="list">${d.items.map((i, k) => row(exName(i.exId) + (i.label ? ` (${i.label})` : ''), (i.superset ? 'Superset ' + i.superset + ' · ' : '') + targetText(i), 'Edit', 'item', k)).join('')}</div>` : `<p class="empty">Add the first exercise.</p>`) + `<div class="gap" style="margin-top:12px">${btn('Add exercise', d.items.length ? '' : 'go', 'addItem')}</div>`;
+const items = d => `<h2>Exercises</h2>` + (d.items.length ? `<div class="list">${d.items.map((i, k) => row(exName(i.exId) + (i.label ? ` (${i.label})` : ''), (i.superset ? 'Superset ' + i.superset + ' · ' : '') + targetText(i), 'Edit', 'item', k)).join('')}</div>` : `<p class="empty">Add the first exercise.</p>`) + `<div class="gap" style="margin-top:var(--s3)">${btn('Add exercise', d.items.length ? '' : 'go', 'addItem')}</div>`;
 const usedNew = () => { const u = new Set(draft.program.weeks.flatMap(w => w.days.flatMap(d => d.items.map(i => i.exId)))); return draft.newEx.filter(e => u.has(e.id)); };
 const inUse = id => [...S.routines, ...S.programs.flatMap(p => p.weeks.flatMap(w => w.days))].some(d => d.items.some(i => i.exId === id)) || !!S.active?.entries.some(e => e.exId === id);
 const metricList = h => [['weight', 'Weight'], ['e1rm', 'Est. max'], ['reps', 'Reps'], ['volume', 'Volume']].filter(([k]) => h.sessions.some(s => (k === 'volume' ? s.volume : s.best[k]?.v) > 0));
@@ -1169,7 +1169,7 @@ async function setupUpdates() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - checked > 36e5) { checked = Date.now(); reg.update().catch(() => {}); } });
   await navigator.serviceWorker.ready;
   const keys = (await caches.keys()).filter(k => k.startsWith('workout-tracker-v'));
-  ui.version = keys.map(k => k.slice(17)).sort((a, b) => a - b)[0] || '';
+  ui.version = keys[0]?.slice(17) || ''; // oldest first, so this is the one in use while an update waits
 }
 
 /* ================= start ================= */
@@ -1180,7 +1180,7 @@ async function setupUpdates() {
     Object.assign(S, { exercises: d.exercises, routines: d.routines.sort((a, b) => a.created - b.created), programs: d.programs, workouts: d.workouts, settings: L.cleanSettings(meta.settings), active: meta.active || null, goals: meta.goals || [], profile: L.cleanProfile(meta.profile), meta });
   } catch (err) {
     console.error(err);
-    $('#app').innerHTML = `<div class="empty" style="margin-top:20vh"><b>Your saved workouts couldn't be opened</b><p style="margin:8px 0 16px">Nothing has been erased. Close the app completely and open it again. If you're in a private browsing tab, use a normal one.</p><button class="btn go" onclick="location.reload()">Try again</button></div>`;
+    $('#app').innerHTML = `<div class="empty" style="margin-top:20vh"><b>Your saved workouts couldn't be opened</b><p style="margin:var(--s2) 0 var(--s4)">Nothing has been erased. Close the app completely and open it again. If you're in a private browsing tab, use a normal one.</p><button class="btn go" onclick="location.reload()">Try again</button></div>`;
     return;
   }
   applyTheme();

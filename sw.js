@@ -1,7 +1,10 @@
 // Makes the app work offline and handles updates.
-// TO RELEASE AN UPDATE: add 1 to VERSION and re-upload. Phones then show "An update is ready".
+// TO RELEASE AN UPDATE: change VERSION and re-upload. Phones then show "An update is ready".
+// Two parts, kept in quotes: '12.9' is followed by '12.10'. The second part goes up with every change.
+// The first goes up, and the second restarts at 0, on the first change after an upload to GitHub.
+// Never use the same number twice, or phones keep the old files.
 // This file only ever touches the app's own code files. Workouts are in IndexedDB, not here.
-const VERSION = 15;
+const VERSION = '12.8';
 const PREFIX = 'workout-tracker-v';
 const CACHE = PREFIX + VERSION;
 const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'js/app.js', 'js/db.js', 'js/data.js', 'js/logic.js', 'js/score.js', 'js/weights.js', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
