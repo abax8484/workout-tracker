@@ -1,5 +1,5 @@
 // Calculations and data checking. Nothing in here touches the screen or the database.
-import { LIBRARY } from './data.js';
+import { LIBRARY, MUSCLES } from './data.js';
 
 export const uid = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 
@@ -10,7 +10,8 @@ export function norm(name) {
     .replace(/\bez(?:[- ]?bar)?\b/g, 'ez')
     .split(/[^a-z0-9]+/).filter(Boolean)
     .map(w => WORD[w] || w.replace(/(ch|sh|ss)es$/, '$1')).map(w => (w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w))
-    .sort().join(' ');
+    // Word order doesn't matter ("DB Incline Press"), except in names like "Low to High Crossover".
+    .sort(/\bto\b/i.test(name) ? () => 0 : undefined).join(' ');
 }
 export function findExercise(name, customs) {
   const n = norm(name);
@@ -37,7 +38,7 @@ const cleanExercise = e => obj(e) && okId(e.id) && str(e.name) ? { id: e.id, nam
 const cleanDay = d => ({ name: str(d?.name, 80) || 'Workout', items: arr(d?.items).filter(i => obj(i) && okId(i.exId)).map(cleanItem) });
 const cleanRoutine = r => obj(r) && okId(r.id) ? { id: r.id, created: num(r.created) || 0, ...cleanDay(r) } : null;
 const cleanProgram = p => obj(p) && okId(p.id) ? {
-  id: p.id, name: str(p.name, 100) || 'Program', notes: str(p.notes, 2000), created: num(p.created) || 0, startedAt: num(p.startedAt) || 0,
+  id: p.id, name: str(p.name, 100) || 'Program', source: str(p.source, 60), notes: str(p.notes, 2000), created: num(p.created) || 0, startedAt: num(p.startedAt) || 0, pickedAt: num(p.pickedAt) || 0,
   weeks: arr(p.weeks).filter(obj).map((w, n) => ({ name: str(w.name, 60) || 'Week ' + (n + 1), days: arr(w.days).map(cleanDay) })),
 } : null;
 export function cleanWorkout(w) {
@@ -53,11 +54,45 @@ export function cleanWorkout(w) {
   };
 }
 
+// Goals were removed from the app, but saved ones are kept and backed up.
+// A strength goal: weight w for at least r reps, or just r reps when there is no weight.
+export function cleanGoal(g) {
+  if (!obj(g) || !okId(g.id)) return null;
+  if (g.kind === 'score') { const t = Math.round(num(g.target) || 0); return t >= 1 && t <= 100 ? { id: g.id, kind: 'score', target: t, by: num(g.by), created: num(g.created) || 0 } : null; }
+  if (!okId(g.exId)) return null;
+  const r = Math.round(num(g.r) || 0);
+  if (r < 1) return null;
+  return { id: g.id, exId: g.exId, name: str(g.name, 80), w: num(g.w) || null, r, by: num(g.by), created: num(g.created) || 0 };
+}
+
+// Answers to the strength questions: { at, age, sex, body, exp, lifts: { bench: { w, r }, ... }, log: body weights over time }
+export const MAJORS = [
+  { key: 'bench', name: 'Bench press', exId: 'lib-barbell-bench-press', marks: [0.75, 1.15, 1.5] },
+  { key: 'squat', name: 'Squat', exId: 'lib-barbell-back-squat', marks: [1, 1.5, 2] },
+  { key: 'deadlift', name: 'Deadlift', exId: 'lib-deadlift', marks: [1.25, 1.9, 2.4] },
+  { key: 'press', name: 'Overhead press', exId: 'lib-overhead-press', marks: [0.45, 0.7, 0.95] },
+  { key: 'pullup', name: 'Pull-ups', exId: 'lib-pull-up', marks: [3, 8, 15] },
+];
+export function cleanProfile(p) {
+  if (!obj(p)) return null;
+  const within = (v, a, b) => { const x = num(v); return x != null && x >= a && x <= b ? x : null; };
+  const lifts = {};
+  for (const m of MAJORS) {
+    const l = obj(p.lifts) && p.lifts[m.key], r = obj(l) ? within(l.r, 0, 100) : null, w = obj(l) ? within(l.w, 0, 2000) : null;
+    if (r != null && (m.key === 'pullup' || (w > 0 && r >= 1))) lifts[m.key] = { w: w || null, r: Math.round(r), ...(num(l.at) ? { at: num(l.at) } : {}) }; // at: when this answer was given
+  }
+  const body = within(p.body, 50, 800), at = num(p.at) || 0;
+  const log = arr(p.log).filter(obj).map(x => ({ at: num(x.at), w: within(x.w, 50, 800) })).filter(x => x.at && x.w).sort((a, b) => a.at - b.at).slice(-2000);
+  const exp = [0, 1, 2, 3].includes(p.exp) ? p.exp : null, sex = ['m', 'f'].includes(p.sex) ? p.sex : null; // exp: years of lifting, asked in older versions
+  if (exp == null && !sex && !body && !Object.keys(lifts).length) return null;
+  return { at, age: within(p.age, 10, 100), sex, body, exp, lifts, log: body && !log.length ? [{ at, w: body }] : log };
+}
+
 export const BACKUP_FORMAT = 'workout-tracker-backup', BACKUP_VERSION = 1;
 export function readBackup(text) {
   let o;
   try { o = JSON.parse(text); } catch { throw new Error('This file isn\'t a workout backup, or it is damaged.'); }
-  if (o?.format === 'workout-program') throw new Error('This is a program, not a backup. Add it from Routines → Add program.');
+  if (o?.format === 'workout-program') throw new Error('This is a program, not a backup. Add it from Programs → Add program.');
   if (o?.format !== BACKUP_FORMAT || !obj(o.data)) throw new Error('This file isn\'t a workout backup.');
   if (o.version > BACKUP_VERSION) throw new Error('This backup was made by a newer version of the app. Update the app, then try again.');
   const d = o.data, take = (list, f) => arr(list).map(f).filter(Boolean);
@@ -66,17 +101,22 @@ export function readBackup(text) {
     exercises: take(d.exercises, cleanExercise), routines: take(d.routines, cleanRoutine),
     programs: take(d.programs, cleanProgram), workouts: take(d.workouts, cleanWorkout),
     settings: cleanSettings(d.settings), active: cleanWorkout(d.active),
+    goals: Array.isArray(d.goals) ? take(d.goals, cleanGoal) : null, // null: backup is from before goals existed
+    profile: 'profile' in d ? cleanProfile(d.profile) : undefined, // undefined: from before the strength questions existed
   };
   out.skipped = ['exercises', 'routines', 'programs', 'workouts'].reduce((n, k) => n + arr(d[k]).length - out[k].length, 0);
   return out;
 }
-export const DEFAULTS = { theme: 'auto', timer: true, rest: 90, step: 5 };
+export const DEFAULTS = { theme: 'auto', timer: true, rest: 90, step: 5, accent: 'orange', backup: true, days: 3 };
 export function cleanSettings(s) {
   s = obj(s) ? s : {};
   return {
     theme: ['auto', 'light', 'dark'].includes(s.theme) ? s.theme : DEFAULTS.theme,
     timer: typeof s.timer === 'boolean' ? s.timer : DEFAULTS.timer,
+    backup: typeof s.backup === 'boolean' ? s.backup : DEFAULTS.backup, // offer a backup after each workout
     rest: Math.min(600, Math.max(15, num(s.rest) || DEFAULTS.rest)), step: [2.5, 5, 10].includes(s.step) ? s.step : DEFAULTS.step,
+    days: Math.min(7, Math.max(1, Math.round(num(s.days) || DEFAULTS.days))), // training days a week that keep the streak going
+    accent: ['orange', 'yellow', 'red', 'blue'].includes(s.accent) ? s.accent : DEFAULTS.accent,
   };
 }
 // Combine a backup with what's on the phone. The phone's copy wins when both have the same item.
@@ -95,6 +135,7 @@ export function mergeBackup(cur, inc) {
     routines: add(cur.routines, inc.routines, r => ({ ...r, items: r.items.map(fix) })),
     programs: add(cur.programs, inc.programs, p => ({ ...p, weeks: p.weeks.map(w => ({ ...w, days: w.days.map(d => ({ ...d, items: d.items.map(fix) })) })) })),
     workouts: add(cur.workouts, inc.workouts, w => ({ ...w, entries: w.entries.map(fix) })),
+    goals: add(cur.goals, inc.goals || [], g => (g.kind === 'score' ? g : fix(g))),
   };
 }
 
@@ -115,7 +156,7 @@ export function readProgram(text, customs) {
   const resolve = (name, bodyweight) => {
     const hit = findExercise(name, [...customs, ...newEx]);
     if (hit) return hit.id;
-    const e = { id: 'c-' + uid(), name, group: 'Other', bodyweight: !!bodyweight };
+    const e = { id: 'c-' + uid(), name, group: muscleOf({ name }), bodyweight: !!bodyweight };
     newEx.push(e);
     return e.id;
   };
@@ -134,7 +175,7 @@ export function readProgram(text, customs) {
       weeks.push({ name: times > 1 || !str(w.name) ? 'Week ' + (weeks.length + 1) : str(w.name, 60), days: structuredClone(days) });
   }
   if (!weeks.length) throw new Error('No workouts were found in that program.');
-  return { program: { id: uid(), name: str(o.name, 100) || 'My program', notes: str(o.notes, 2000), created: Date.now(), startedAt: 0, weeks }, newEx };
+  return { program: { id: uid(), name: str(o.name, 100) || 'My program', source: str(o.source, 60), notes: str(o.notes, 2000), created: Date.now(), startedAt: 0, weeks }, newEx };
 }
 
 /* ---------- logging ---------- */
@@ -254,5 +295,140 @@ export function programPlace(p, workouts) {
     next = { w: l.w, d: l.d + 1 };
     if (next.d >= (p.weeks[l.w]?.days.length || 0)) next = { w: l.w + 1, d: 0 };
   }
-  return { done, next: p.weeks[next.w]?.days[next.d] ? next : null, begun: !!l };
+  return { done, next: p.weeks[next.w]?.days[next.d] ? next : null, begun: !!l, last: mine[mine.length - 1]?.start || 0 };
 }
+// The program last trained or last chosen on the Train screen, whichever is more recent.
+export function currentProgram(programs, workouts) {
+  const when = p => Math.max(p.pickedAt || 0, programPlace(p, workouts).last);
+  return [...programs].sort((a, b) => when(b) - when(a) || b.created - a.created)[0] || null;
+}
+
+/* ---------- weeks and streak ---------- */
+// Weeks run Sunday to Saturday. Uses calendar days, so clock changes don't matter.
+export const weekStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - d.getDay()); return d.getTime(); };
+// days: which days of this week were trained (Sunday first). weeks: weeks in a row that reached the target.
+// This week adds to the streak once it reaches the target, and never breaks it before it's over.
+export function streak(workouts, target, now = Date.now()) {
+  const by = {};
+  for (const w of workouts) (by[weekStart(w.start)] ||= new Set()).add(new Date(w.start).getDay());
+  let at = weekStart(now), weeks = 0;
+  const days = by[at] || new Set(), hit = t => (by[t]?.size || 0) >= target;
+  if (hit(at)) weeks++;
+  while (hit(at = weekStart(at - 1))) weeks++;
+  return { weeks, days };
+}
+
+/* ---------- program sources ---------- */
+// "Iron-Gym" and "irongym" count as the same source.
+const sourceKey = t => { const s = String(t || '').trim().toLowerCase(); return s.replace(/[^\p{L}\p{N}]/gu, '') || s; };
+export const sameSource = (a, b) => sourceKey(a) === sourceKey(b);
+// Programs in groups, A to Z by source. Programs without one come last, under ''.
+export function bySource(programs) {
+  const groups = [];
+  for (const p of [...programs].sort((a, b) => a.created - b.created)) {
+    const g = groups.find(g => sameSource(g.source, p.source));
+    if (g) g.programs.push(p); else groups.push({ source: (p.source || '').trim(), programs: [p] });
+  }
+  return groups.sort((a, b) => !a.source - !b.source || a.source.localeCompare(b.source));
+}
+
+/* ---------- muscle groups ---------- */
+// The one main muscle an exercise trains, worked out from its name. First match wins.
+const HINTS = [
+  ['Core', /crunch|sit-?up|plank|\babs?\b|(leg|knee) raise|rollout|twist|hollow/],
+  ['Calves', /calf|calves|toe press/],
+  ['Hamstrings', /(leg|ham|hamstring) curl|nordic|ham raise|romanian|\brdl|stiff|straight-?leg|good morning/],
+  ['Glutes', /hip (thrust|drop|ab|ad)|glute|swing|reverse hyper|pull-?through|clam|curtsy/],
+  ['Quads', /squat|lunge|\bleg\b|step-?up|quad/],
+  ['Shoulders', /upright row|high pull|face pull|pull-?apart|delt|shoulder|overhead press|military|arnold|z press|reverse pec|(lateral|front|side|sword) raise|external rotation/],
+  ['Triceps', /tricep|skull|pushdown|french press|close-?grip (bench|press)/],
+  ['Biceps', /curl|bicep/],
+  ['Back', /row|pull-?down|pull-?up|chin|\blat\b|deadlift|shrug|trap|clean|extension/],
+  ['Chest', /press|bench|fly|crossover|chest|pec|\bdip|push-?up/],
+];
+export function muscleOf(e) {
+  if (MUSCLES.includes(e.group)) return e.group;
+  // "Arms", "Legs" and "Other" are from before the list was this detailed.
+  const guess = HINTS.find(h => h[1].test(String(e.name).toLowerCase()))?.[0];
+  return guess || { Arms: 'Biceps', Legs: 'Quads' }[e.group] || 'Other';
+}
+
+/* ---------- next target ---------- */
+// Whether a target (weight and reps) has already been done.
+export function goalState(g, sessions) {
+  let have = 0, hit = null;
+  for (const s of sessions || []) {
+    for (const x of s.sets) if (!x.drop && x.r > 0 && (!g.w || x.r >= g.r)) have = Math.max(have, g.w ? x.w || 0 : x.r);
+    if (!hit && have >= (g.w || g.r)) hit = s;
+  }
+  return { have, target: g.w || g.r, met: !!hit, metAt: hit?.start, metId: hit?.id };
+}
+
+const GAIN = [0.1, 0.06, 0.035, 0.025]; // strength added over about 8 weeks: new, beginner, intermediate, advanced
+const DAY = 864e5, RECENT = 90 * DAY;
+const grow = r => (r <= 1 ? 1 : 1 + Math.min(r, 12) / 30); // same estimate as e1rm
+const floor5 = w => Math.floor((w + 1e-9) / 5) * 5;
+
+// Starts from years of training. Being strong for your size can only raise it. Uses the Strength Score when there is one.
+export function levelOf(p, points = null) {
+  if (!p) return null;
+  const seen = MAJORS.filter(m => p.lifts[m.key] && (m.key === 'pullup' || p.body)).map(m => {
+    const l = p.lifts[m.key], v = m.key === 'pullup' ? l.r : l.w * grow(l.r) / p.body;
+    return m.marks.filter(x => v >= x).length;
+  });
+  const strong = points != null ? Math.min(3, Math.floor(points / 25)) : seen.length ? seen.reduce((a, b) => a + b, 0) / seen.length : 0;
+  if (p.exp == null) return points == null && !seen.length ? null : Math.round(strong);
+  return strong > p.exp ? Math.min(3, Math.round((p.exp + strong) / 2)) : p.exp;
+}
+export const ageNow = (p, now = Date.now()) => (p?.age ? p.age + Math.floor(Math.max(0, now - p.at) / (365.25 * DAY)) : null);
+const score = (s, bw, body) => (bw ? (s.w > 0 ? 1e4 + ((body || 0) + s.w) * grow(s.r) : s.r) : (s.w || 0) * grow(s.r) + s.r / 1e3);
+const bestOf = (sets, bw, body) => sets.filter(s => !s.drop && s.r > 0 && (bw || s.w > 0)).reduce((a, s) => (!a || score(s, bw, body) > score(a, bw, body) ? s : a), null);
+
+// How much stronger you've been getting, per week, as a share of what you lift. Needs 3 workouts over 3 weeks.
+function trend(sessions) {
+  const p = sessions.map(s => [s.start / DAY / 7, s.best.e1rm?.v]).filter(x => x[1]);
+  if (p.length < 3 || p[p.length - 1][0] - p[0][0] < 3) return null;
+  const mx = p.reduce((a, x) => a + x[0], 0) / p.length, my = p.reduce((a, x) => a + x[1], 0) / p.length;
+  return p.reduce((a, x) => a + (x[0] - mx) * (x[1] - my), 0) / p.reduce((a, x) => a + (x[0] - mx) ** 2, 0) / my;
+}
+
+// One realistic next target for an exercise, or null when there is nothing to base it on.
+export function suggestFor(exId, { sessions = [], bw = false, muscle = '', profile = null, points = null, now = Date.now() }) {
+  const recent = sessions.filter(s => now - s.start < RECENT), body = profile?.body, key = MAJORS.find(m => m.exId === exId)?.key;
+  let from = null;
+  for (const s of recent) {
+    const b = bestOf(s.sets, bw, body);
+    if (b && (!from || score(b, bw, body) >= score(from, bw, body))) from = { w: b.w || null, r: b.r, start: s.start };
+  }
+  const told = key && profile?.lifts[key];
+  // Answers count until they're old news, or when they beat what's been logged since.
+  if (told && (!from || (now - profile.at < RECENT && score(told, bw, body) > score(from, bw, body)))) from = { ...told, start: null };
+  if (!from) return null;
+
+  const level = levelOf(profile, points), age = ageNow(profile, now), weeks = level === 3 ? 12 : 8;
+  let gain = level == null ? 0.045 : GAIN[level];
+  if (age >= 60) gain *= 0.7; else if (age >= 50) gain *= 0.8; else if (age >= 40) gain *= 0.9;
+  if (['Quads', 'Hamstrings', 'Glutes'].includes(muscle) || key === 'deadlift') gain *= 1.2;
+  const t = trend(recent);
+  if (t != null) gain = Math.min(gain * 1.5, Math.max(gain * 0.5, t * weeks));
+
+  let w = from.w, r = from.r;
+  if (bw && !w) {
+    if (r < 15) r += r < 1 ? 1 : Math.min(5, Math.max(1, Math.round(r * gain * 4)));
+    else { w = body ? Math.max(10, floor5(body * 0.1)) : 10; r = 8; }
+  } else if (bw) w = Math.max(floor5(w) + 5, body ? floor5((body + w) * (1 + gain) - body) : 0);
+  else if (r > 12) r += 2;
+  else {
+    if (age && age < 18 && r < 5) { w = Math.max(5, floor5(w * grow(r) / grow(5))); r = 5; } // no heavy singles for teenagers
+    const more = floor5(w * (1 + gain));
+    if (more > w) w = more;
+    else if (5 / w <= gain * 1.6) w = floor5(w) + 5;
+    else r += 2; // 5 lbs is a big jump on a light lift, so add reps first
+  }
+  // Something heavier done in the past would complete the target straight away, so aim just past it.
+  const byWeight = w && (bw ? !!from.w : w !== from.w);
+  for (let i = 0; goalState({ w, r }, sessions).met; i++) { if (i > 5) return null; if (byWeight) w += 5; else r += 1; }
+  const by = new Date(now + weeks * 7 * DAY); by.setHours(12, 0, 0, 0);
+  return { exId, w: w || null, r, by: by.getTime(), from };
+}
+

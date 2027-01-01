@@ -9,14 +9,15 @@ const LIST = {
   Legs: ['Barbell Back Squat/Back Squat/Squat/Barbell Squat', 'Front Squat', 'Hack Squat', 'Machine Squat', 'Goblet Squat', 'Leg Press', 'Single-Leg Leg Press', 'Romanian Deadlift/RDL/Barbell Romanian Deadlift', 'Dumbbell Romanian Deadlift/DB RDL', 'Dumbbell Bulgarian Split Squat/Bulgarian Split Squat', 'Dumbbell Walking Lunge/Walking Lunge', 'Dumbbell Step-Up/Step-Up', 'Leg Extension', 'Seated Leg Curl/Seated Hamstring Curl', 'Lying Leg Curl/Lying Hamstring Curl', 'Nordic Ham Curl*/Nordic Curl', 'Glute-Ham Raise*', 'Hip Thrust/Barbell Hip Thrust', 'Standing Calf Raise', 'Seated Calf Raise', 'Leg Press Toe Press/Leg Press Calf Raise', 'Hip Abduction Machine/Hip Abduction', 'Hip Adduction Machine/Hip Adduction'],
   Core: ['Cable Crunch', 'Machine Crunch', 'Plate-Weighted Crunch/Weighted Crunch', 'Crunch*', 'Sit-Up*', 'Hanging Leg Raise*', 'Reverse Crunch*', 'Roman Chair Crunch*/Roman Chair Leg Raise', 'Ab Wheel Rollout*'],
 };
-export const GROUPS = [...Object.keys(LIST), 'Other'];
+export const MUSCLES = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Quads', 'Hamstrings', 'Glutes', 'Calves', 'Core'];
+export const GROUPS = [...MUSCLES, 'Other'];
 export const LIBRARY = Object.entries(LIST).flatMap(([group, rows]) => rows.map(row => {
   const bodyweight = row.includes('*');
   const [name, ...aliases] = row.replace('*', '').split('/');
   return { id: 'lib-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name, aliases, group, bodyweight };
 }));
 
-export const programPrompt = names => `I've attached a workout program as a PDF. Please convert it into a file for my workout tracker app.
+export const programPrompt = (names, sources = []) => `I've attached a workout program as a PDF. Please convert it into a file for my workout tracker app.
 
 Reply with ONE JSON code block and nothing else, in exactly this shape:
 
@@ -24,6 +25,7 @@ Reply with ONE JSON code block and nothing else, in exactly this shape:
   "format": "workout-program",
   "version": 1,
   "name": "Program name",
+  "source": "Coach or brand who made it",
   "notes": "Optional, one or two sentences",
   "weeks": [
     {
@@ -56,6 +58,7 @@ Reply with ONE JSON code block and nothing else, in exactly this shape:
 
 Rules:
 - Read the tables carefully by looking at each page. Include every week and every day, in order. Do not invent, skip or "improve" anything.
+- "source" is the coach, brand or website the program comes from.${sources.length ? ` If it is one of these, spell it the same way: ${sources.join('; ')}.` : ''} Leave it out if the PDF doesn't say.
 - If several weeks in a row are identical, write them once and set "repeat" to how many weeks they cover. Otherwise leave "repeat" out.
 - "sets" is the number of working sets, not counting warm-ups. Put warm-up sets in "warmup" as text.
 - "reps" is text, such as "8-10", "10 per leg" or "AMRAP". If each set has a different target, separate them with commas: "5, 3, 1".

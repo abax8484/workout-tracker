@@ -1,10 +1,10 @@
 // Makes the app work offline and handles updates.
 // TO RELEASE AN UPDATE: add 1 to VERSION and re-upload. Phones then show "An update is ready".
 // This file only ever touches the app's own code files. Workouts are in IndexedDB, not here.
-const VERSION = 1;
+const VERSION = 12;
 const PREFIX = 'workout-tracker-v';
 const CACHE = PREFIX + VERSION;
-const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'js/app.js', 'js/db.js', 'js/data.js', 'js/logic.js', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'js/app.js', 'js/db.js', 'js/data.js', 'js/logic.js', 'js/score.js', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   // Either every file downloads or the old version stays in place.
