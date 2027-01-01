@@ -2,6 +2,7 @@ import { loadAll, write, settled } from './db.js';
 import { LIBRARY, GROUPS, programPrompt } from './data.js';
 import * as L from './logic.js';
 import * as SC from './score.js';
+import { adviseFor, liftWords } from './weights.js';
 
 /* ================= state ================= */
 const S = { exercises: [], routines: [], programs: [], workouts: [], goals: [], /* the old goals feature: no longer shown, but still kept and backed up */ profile: null, settings: { ...L.DEFAULTS }, active: null, meta: {} };
@@ -23,6 +24,9 @@ const groupOf = id => (ex(id) ? L.muscleOf(ex(id)) : 'Other');
 let cache = null;
 const stats = () => (cache ||= L.analyse(S.workouts, isBW));
 const power = () => (stats().power ||= SC.strength({ ex: stats().ex, nameOf: id => exName(id, ''), profile: S.profile, majors: L.MAJORS }));
+
+// The workout in progress counts, so starting a program makes it the current one right away.
+const nowProgram = () => L.currentProgram(S.programs, S.active ? [...S.workouts, S.active] : S.workouts);
 
 async function save(...ops) {
   cache = null;
@@ -56,8 +60,8 @@ const I = {
   plans: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/>',
   progress: '<path d="M4 20h16M7 16v-5M12 16V6M17 16V9"/>',
   flame: '<path d="M12 3c.8 3.6 5.5 5.4 5.5 10.4a5.5 5.5 0 0 1-11 0c0-1.9.9-3.3 2-4.3.2 1.4.8 2.2 1.8 2.5C10.2 8.6 10.5 5.5 12 3z"/>', next: '<path d="M9 5l7 7-7 7"/>',
-  gear: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>',
-  back: '<path d="M15 5l-7 7 7 7"/>', more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/>', tick: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  gear: '<path d="M10.3 5.1L10.5 2.2A9.9 9.9 0 0 1 13.5 2.2L13.7 5.1A7.1 7.1 0 0 1 15.7 5.9L17.9 4.0A9.9 9.9 0 0 1 20.0 6.1L18.1 8.3A7.1 7.1 0 0 1 18.9 10.3L21.8 10.5A9.9 9.9 0 0 1 21.8 13.5L18.9 13.7A7.1 7.1 0 0 1 18.1 15.7L20.0 17.9A9.9 9.9 0 0 1 17.9 20.0L15.7 18.1A7.1 7.1 0 0 1 13.7 18.9L13.5 21.8A9.9 9.9 0 0 1 10.5 21.8L10.3 18.9A7.1 7.1 0 0 1 8.3 18.1L6.1 20.0A9.9 9.9 0 0 1 4.0 17.9L5.9 15.7A7.1 7.1 0 0 1 5.1 13.7L2.2 13.5A9.9 9.9 0 0 1 2.2 10.5L5.1 10.3A7.1 7.1 0 0 1 5.9 8.3L4.0 6.1A9.9 9.9 0 0 1 6.1 4.0L8.3 5.9A7.1 7.1 0 0 1 10.3 5.1z"/><circle cx="12" cy="12" r="3"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>', bulb: '<path d="M9 17.5h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2v1.7h5.2v-1.7c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>', more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/>', tick: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', close: '<path d="M6 6l12 12M18 6 6 18"/>',
 };
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
 const act = (a, ...x) => `data-a="${a}" data-x="${esc(x.join('|'))}"`;
@@ -91,6 +95,8 @@ function sheet(html, full = false) {
     document.body.append(d);
     sheets.push({ d, resolve });
     d.showModal();
+    // Menus slide up. Ones with a box to type in move less, so the iPhone keyboard lands in the right place.
+    play(d, d.querySelector('input, textarea') ? { transform: 'translateY(40px)', opacity: 0 } : { transform: 'translateY(100%)' }, { transform: 'none', opacity: 1 });
   });
 }
 function closeSheet(value = null, d = sheets[sheets.length - 1]?.d) {
@@ -98,7 +104,22 @@ function closeSheet(value = null, d = sheets[sheets.length - 1]?.d) {
   if (i < 0) return;
   const [s] = sheets.splice(i, 1);
   if (d.contains($('#toast'))) document.body.append($('#toast'));
-  d.close(); d.remove(); s.resolve(value);
+  const box = d.getBoundingClientRect(), y = d.scrollTop;
+  d.close(); d.remove();
+  if (!calm.matches && d.animate) slideAway(d, box, y);
+  s.resolve(value);
+}
+// The menu itself is already closed. This is only its picture, sliding down.
+function slideAway(d, box, y) {
+  const g = document.createElement('div'), card = document.createElement('div');
+  g.className = 'sheet-out'; g.inert = true; g.setAttribute('aria-hidden', 'true');
+  card.style.cssText = `top:${box.top}px;left:${box.left}px;width:${box.width}px;height:${box.height}px`;
+  card.append(...d.childNodes); card.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+  if (card.firstElementChild) card.firstElementChild.style.marginTop = -y + 'px';
+  g.append(card); document.body.append(g);
+  card.animate([{ transform: 'none' }, { transform: 'translateY(100%)' }], { duration: 200, easing: 'ease-in', fill: 'forwards' });
+  g.animate([{ backgroundColor: '#000a' }, { backgroundColor: '#0000' }], { duration: 200, fill: 'forwards' });
+  setTimeout(() => g.remove(), 220);
 }
 const choose = (title, text, options) => sheet(`<h2>${esc(title)}</h2>${text ? `<p class="mute">${esc(text)}</p>` : ''}<div class="gap">${options.map(o => btn(o[0], o[2] || '', 'pick', o[1])).join('')}${btn('Cancel', '', 'pick', '')}</div>`);
 const confirmSheet = async (title, text, label, cls = 'bad') => (await choose(title, text, [[label, 'yes', cls]])) === 'yes';
@@ -154,7 +175,7 @@ function logCards(w) {
       return `<div class="set num ${s.done ? 'done' : ''}"><button class="vals tap" ${act('open', ei, si)}><span>${name}</span><span class="was">${esc(before)}</span><span class="now ${s.done || isEdit() ? '' : 'mute'}">${esc(now || 'Enter')}</span></button>${isEdit() ? '<span></span>' : `<button class="tickbox" ${act('tick', ei, si)} aria-pressed="${!!s.done}" aria-label="${s.done ? 'Undo' : 'Log'} ${name}${now ? ', ' + esc(now) : ''}"><span class="st ${s.done ? 'on' : ''}">${s.done ? svg('tick') : ''}</span></button>`}</div>`;
     }).join('');
     return `<section class="card open" data-e="${ei}"><div class="ex-head"><button class="fold" ${act('openEx', ei)} aria-expanded="true"><span>${title}</span></button>
-        <button class="icon" ${act('entryMenu', ei)} aria-label="Options for ${esc(exName(e.exId, e.name))}">${svg('more')}</button></div>
+        ${isEdit() ? '' : `<button class="icon tip" ${act('advise', ei)} aria-label="Suggest a weight for ${esc(exName(e.exId, e.name))}">${svg('bulb')}</button>`}<button class="icon" ${act('entryMenu', ei)} aria-label="Options for ${esc(exName(e.exId, e.name))}">${svg('more')}</button></div>
       ${e.target ? `<p class="mute">${esc(targetText(e, e.target))}</p>` : ''}${e.warmup ? `<p class="mute">Warm-up: ${esc(/^\d+(-\d+)?$/.test(e.warmup) ? e.warmup + (e.warmup === '1' ? ' set' : ' sets') : e.warmup)}</p>` : ''}
       ${e.note ? `<button class="cue ${ui.cues.has(ei + e.exId) ? 'open' : ''}" ${act('cue', ei + e.exId)}><span>${esc(e.note)}</span></button>` : ''}
       <div class="sets"><div class="cols"><div class="vals"><span></span><span>${last ? date(last.start) + (last.label && last.label !== e.label ? ` (${esc(last.label)})` : '') : 'Last time'}</span><span>${isEdit() ? 'This workout' : 'Today'}</span></div></div>${rows}</div><button class="add" ${act('addSet', ei)}>Add set</button></section>`;
@@ -213,8 +234,9 @@ function answerProblem(key) {
   return up && (Number.isNaN(w) || w > 2000) ? 'Check the added weight.' : '';
 }
 function showQuestion(step) {
-  ui.step = step; hideToast(); render({ keep: false });
-  $('.quiz input')?.focus({ preventScroll: true }); // straight away, so the iPhone opens its keyboard
+  const move = step < ui.step ? 'prev' : 'next';
+  ui.step = step; hideToast(); render({ keep: false, move });
+  $('#app .quiz input')?.focus({ preventScroll: true }); // straight away, so the iPhone opens its keyboard
 }
 const estText = k => { const w = number(ui.pf[k + 'W']), r = number(ui.pf[k + 'R']), v = k === 'pullup' ? 0 : L.e1rm({ w, r }); return v ? `Est. max ${n(Math.round(v))} lbs` : ''; };
 
@@ -292,7 +314,7 @@ const V = {
       ${stats().ex[exId] ? `<div class="gap" style="margin-top:16px">${btn('See ' + exName(exId) + ' history', '', 'go', 'exercise', exId)}</div>` : ''}`;
   },
   home() {
-    const p = L.currentProgram(S.programs, S.workouts), w = S.active, sets = w ? w.entries.flatMap(e => e.sets) : [], done = sets.filter(s => s.done).length;
+    const p = nowProgram(), w = S.active, sets = w ? w.entries.flatMap(e => e.sets) : [], done = sets.filter(s => s.done).length;
     const change = S.programs.length > 1 && !w ? `<button class="link" ${act('pickProgram')}>Change</button>` : '';
     const from = p ? `<div class="from"><button class="tap" ${act('go', 'program', p.id)}>${esc(p.name)}</button>${change}</div>` : '';
     const card = (label, title, body, end) => `<section class="card next"><p class="over">${esc(label)}</p><h2 class="${title.length > 16 ? 'long' : ''}">${esc(title)}</h2>${body}<div class="gap">${end}</div></section>`;
@@ -333,7 +355,7 @@ const V = {
       `<div class="gap" style="margin-top:14px">${btn('Add exercise', '', 'addEntry')}${btn('Finish workout', (all ? 'go ' : '') + 'big', 'finish')}</div>`;
   },
   plans() {
-    const now = L.currentProgram(S.programs, S.workouts), groups = L.bySource(S.programs), named = groups.some(g => g.source);
+    const now = nowProgram(), groups = L.bySource(S.programs), named = groups.some(g => g.source);
     const tabs = [['all', 'All'], ...(named ? groups.map(g => ['s:' + g.source, g.source || 'No source yet']) : S.programs.length ? [['s:', 'Programs']] : []), ['routines', 'My routines']];
     if (!tabs.some(x => x[0] === ui.filter)) ui.filter = 'all';
     const on = ui.filter, tags = a => `<span class="tags">${a.map(([x, c]) => `<i class="${c || ''}">${esc(x)}</i>`).join('')}</span>`;
@@ -486,40 +508,100 @@ function sameLater(p, w, d) {
   return p.weeks.map((x, i) => i).filter(i => i > w && p.weeks[i].days[d] && JSON.stringify(p.weeks[i].days[d].items) === snap);
 }
 
+/* ================= movement ================= */
+// Pages slide (push, pop), tabs raise their cards (tab) and questions nudge sideways (next, prev).
+// The new screen is always drawn and usable straight away; only its picture moves. Off with Reduce Motion.
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), PACE = 260, EASE = 'cubic-bezier(.2,.8,.2,1)';
+let moves = [], settle = 0, drawn = false, glide = null;
+const play = (el, from, to, opts = {}) => {
+  if (calm.matches || !el?.animate) return;
+  const a = el.animate([from, to], { duration: PACE, easing: EASE, ...opts }); moves.push(a); return a;
+};
+function endMoves() {
+  clearTimeout(settle); moves.forEach(a => a.cancel()); moves = [];
+  $('.ghost')?.remove(); $('#app').classList.remove('moving');
+}
+// Takes the old page off the screen's place and keeps it as a picture that can slide away.
+function oldPage(y) {
+  const g = document.createElement('div'), page = document.createElement('div'), x = $('#app .weeks')?.scrollLeft;
+  g.className = 'ghost'; g.inert = true; g.setAttribute('aria-hidden', 'true'); page.style.marginTop = -y + 'px';
+  page.append(...$('#app').childNodes); page.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+  g.append(page); document.body.append(g);
+  if (x) page.querySelector('.weeks').scrollLeft = x;
+  return g;
+}
+function movePage(move, old) {
+  const app = $('#app'), here = { transform: 'none', opacity: 1 };
+  if (old) {
+    const over = { transform: 'translateX(100%)', opacity: 1 }, under = { transform: 'translateX(-28%)', opacity: .5 }, back = move === 'pop';
+    app.classList.add('moving'); old.classList.toggle('over', back);
+    play(app, back ? under : over, here, { fill: 'backwards' }); play(old.firstChild, here, back ? over : under, { fill: 'forwards' });
+    settle = setTimeout(endMoves, PACE + 60); // a timer, so the old page always goes
+  } else if (move === 'next' || move === 'prev') play(app, { transform: `translateX(${move === 'next' ? 36 : -36}px)`, opacity: 0 }, here);
+  else if (move === 'tab') {
+    let i = 0;
+    for (const e of [...app.children].filter(e => e.getBoundingClientRect().top < innerHeight)) {
+      if (e.tagName === 'HEADER') { if (!e.classList.contains('tops')) play(e, { opacity: 0 }, { opacity: 1 }); continue; }
+      play(e, { transform: 'translateY(26px) scale(.97)', opacity: 0 }, here, { delay: 30 * Math.min(i++, 6), fill: 'backwards' });
+    }
+  }
+}
+// The pieces of the workout screen that glide when a different exercise opens.
+const pieces = () => [...document.querySelectorAll('#app > :not(.exs), .exs > *')];
+const openCard = () => $('#app .exs .open')?.dataset.e;
+function playGlide() {
+  const was = glide; glide = null; if (!was) return;
+  const now = pieces(); if (now.length !== was.tops.length) return;
+  now.map(e => e.getBoundingClientRect()).forEach((b, i) => {
+    const by = was.tops[i] - b.top;
+    if (Math.abs(by) > 1 && Math.min(b.top, was.tops[i]) < innerHeight && Math.max(b.bottom, was.tops[i]) > 0) play(now[i], { transform: `translateY(${by}px)` }, { transform: 'none' });
+  });
+  for (const e of $('#app .exs .open')?.children || []) if (!e.classList.contains('ex-head')) play(e, { opacity: 0 }, { opacity: 1 });
+}
+
 /* ================= drawing the screen ================= */
-function render({ keep = true } = {}) {
+function render({ keep = true, move = '' } = {}) {
+  const was = keep && $('#app .exs') ? { open: openCard(), tops: pieces().map(e => e.getBoundingClientRect().top) } : null;
+  if (!keep) endMoves();
   const y = scrollY, f = document.activeElement?.dataset?.a ? [document.activeElement.dataset.a, document.activeElement.dataset.x] : null;
-  const wk = $('.weeks')?.scrollLeft;
+  const wk = $('#app .weeks')?.scrollLeft, old = drawn && !calm.matches && (move === 'push' || move === 'pop') ? oldPage(y) : null;
   $('#app').innerHTML = V[top().v](top());
-  $('#nav').innerHTML = [['home', 'Train'], ['plans', 'Programs'], ['progress', 'Progress']].map(([k, l]) => `<button ${act('tab', k)} ${tab === k ? 'aria-current="page"' : ''}>${svg(k)}${l}</button>`).join('');
+  const tabs = ['home', 'plans', 'progress'];
+  if (!$('#nav').children.length) $('#nav').innerHTML = '<i></i>' + ['Train', 'Programs', 'Progress'].map((l, i) => `<button ${act('tab', tabs[i])}>${svg(tabs[i])}${l}</button>`).join('');
+  $('#nav').style.setProperty('--at', tabs.indexOf(tab));
+  $('#nav').querySelectorAll('button').forEach((b, i) => (tabs[i] === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   drawTop();
   scrollTo(0, keep ? y : 0);
-  const weeks = $('.weeks');
+  const weeks = $('#app .weeks');
   if (weeks) { const on = weeks.querySelector('[aria-pressed=true]'); weeks.scrollLeft = keep && wk != null ? wk : on.offsetLeft - weeks.clientWidth / 2 + 30; }
   if (keep && f) [...document.querySelectorAll(`#app [data-a="${f[0]}"]`)].find(b => b.dataset.x === f[1])?.focus({ preventScroll: true });
   tickTimer();
+  glide = was && openCard() !== was.open ? was : null;
+  if (drawn && move) movePage(move, old);
+  drawn = true;
 }
-function go(v, params = {}) { hideToast(); top().y = scrollY; stack.push({ v, ...params }); render({ keep: false }); }
+function go(v, params = {}) { hideToast(); top().y = scrollY; stack.push({ v, ...params }); render({ keep: false, move: 'push' }); }
 function back() {
   hideToast();
   const was = stack.pop();
   if (was.v === 'edit') { edit = null; sel = null; }
   if (was.v === 'day') snap = null;
   if (!stack.length) stack = [{ v: tab }];
-  render({ keep: false });
+  render({ keep: false, move: 'pop' });
   scrollTo(0, top().y || 0);
 }
 function goTab(k) {
   hideToast();
   if (stack.some(s => s.v === 'edit')) sel = null;
+  const move = tab !== k ? 'tab' : stack.length > 1 ? 'pop' : top().v === k ? '' : 'tab';
   tab = k; stack = [{ v: k }]; edit = null; snap = null; draft = null;
-  render({ keep: false });
+  render({ keep: false, move });
 }
 // The workout in progress sits on top of Train, so Back and the Train tab both lead there.
 function goWorkout() {
   tab = 'home'; stack = [{ v: 'home' }, { v: 'workout' }]; edit = null; snap = null; draft = null;
   if (!S.active.entries[sel?.e]?.sets[sel?.s]) sel = L.resumeAt(S.active.entries);
-  render({ keep: false });
+  render({ keep: false, move: 'push' });
   showOpenSet();
 }
 // Ask before leaving a screen that has unsaved work on it.
@@ -621,12 +703,14 @@ async function askPersist() {
 }
 function showOpenSet() {
   requestAnimationFrame(() => {
-    const card = $('.exs .open'); if (!card) return;
+    const card = $('#app .exs .open'); if (!card) return playGlide();
     const a = card.getBoundingClientRect().top, p = card.querySelector('.panel'), low = ($('#timer').hidden ? $('#nav') : $('#timer')).getBoundingClientRect().top - 12;
     const main = p && (p.querySelector('.big') || p).getBoundingClientRect(), end = main ? main.bottom : card.getBoundingClientRect().bottom, min = 12;
     // Show the exercise from its name down. If that can't fit, the main button matters most.
     const by = end > low ? Math.max(Math.min(end - low, a - min), main ? end - low : 0) : a < min ? Math.max(a - min, end - low) : 0;
-    if (by) scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    // When another exercise opens, the glide below covers the scrolling too, so it all moves as one.
+    if (by) scrollBy({ top: by, behavior: calm.matches || glide || $('.ghost') ? 'auto' : 'smooth' });
+    playGlide();
   });
 }
 function setValue(ei, si, k, v) {
@@ -639,7 +723,7 @@ function setValue(ei, si, k, v) {
 const blankItem = exId => L.cleanItem({ exId, sets: 3, reps: '8-12' });
 
 const A = {
-  topView(k) { stack = [{ v: k }]; render({ keep: false }); },
+  topView(k) { if (top().v === k) return; stack = [{ v: k }]; render({ keep: false, move: 'tab' }); },
   allEx() { ui.allEx = !ui.allEx; render(); },
   filter(...k) { ui.filter = k.join('|'); render(); },
   scoreView(k) { ui.view = k; render(); },
@@ -687,7 +771,7 @@ const A = {
   resume: () => goWorkout(),
   showRest() { ui.rest = true; render(); },
   async other() {
-    const p = L.currentProgram(S.programs, S.workouts);
+    const p = nowProgram();
     const c = await choose('Do a different workout', '', [...(p ? [['Pick another day in this program', 'day']] : []), ...S.routines.map(r => [r.name, 'r' + r.id]), ['Empty workout', 'empty']]);
     if (c === 'day') return go('program', { id: p.id });
     if (c === 'empty') return A.startEmpty();
@@ -746,6 +830,40 @@ const A = {
     en.target = 0; en.reps = '';
     if (isEdit()) en.sets = [{ w: null, r: null, done: true }];
     w.entries.push(en); sel = { e: w.entries.length - 1, s: 0 }; saveW(); render(); showOpenSet();
+  },
+  // The light bulb: a suggested weight, where it came from, and one tap to use it.
+  async advise(ei) {
+    ei = +ei;
+    const e = S.active.entries[ei], name = exName(e.exId, e.name), bw = isBW(e.exId);
+    const a = adviseFor({ entry: e, name, bw, workouts: S.workouts, active: S.active, profile: S.profile, power: power(), age: L.ageNow(S.profile), step: S.settings.step });
+    if (a.none) {
+      const why = {
+        done: ['All sets done', 'There are no sets left to suggest a weight for.'],
+        timed: ['No weight for this one', 'It\'s timed or as many reps as you can. ' + (bw ? 'Your body weight is enough.' : 'Pick something light you can keep moving.')],
+        body: ['Just your body weight', 'This one is usually done without added weight. Add a little once you can beat the rep goal on every set.'],
+        unknown: ['No suggestion yet', 'There\'s no reliable way to work this one out from your other lifts. Start with a weight you could do for 2 or 3 more reps than the goal. Once you\'ve logged it, suggestions will come from your own sets.'],
+        setup: ['Tell me your main lifts first', 'Answer the strength questions, or log this exercise once, and I can suggest a weight.'],
+      }[a.none];
+      const c = await sheet(`<h2>${why[0]}</h2><p class="mute">${esc(name)}</p><p>${why[1]}</p><div class="gap">${a.none === 'setup' ? btn('Answer the questions', 'go', 'pick', 'ask') : ''}${btn('Close', '', 'pick', '')}</div>`);
+      if (c === 'ask') A.questions();
+      return;
+    }
+    const say = s => (s.w ? (bw ? '+' : '') + n(s.w) + ' lbs' : 'Body weight'), goal = s => [s.goal.reps ? s.goal.reps + (/^[\d\s–-]+$/.test(s.goal.reps) ? ' reps' : '') : plural(s.reps.lo, 'rep'), s.goal.effort].filter(Boolean).join(', ');
+    const same = a.sets.every(s => s.w === a.sets[0].w), f = a.from, short = a.sets.some(s => s.short);
+    const list = (f.lifts || []).map((l, i) => `${liftWords([l])[0]} (${setText(l.set, isBW(l.exId))})`);
+    const why = f.how === 'today' ? `From the ${setText(f.set, bw)} you did today.`
+      : f.how === 'own' ? `From your own sets: ${setText(f.set, bw)} on ${date(f.start)}.${f.gap > 28 ? ' A little lighter, as it\'s been a while.' : ''}`
+      : f.how === 'told' ? `From the best you ${f.lifts[0].told ? 'told us' : 'logged'}: ${setText(f.lifts[0].set, bw)}.`
+      : `You haven't logged this yet, so it's estimated from the lifts behind your Strength Score: ${list.join(' and ')}. It's set a bit light on purpose.`;
+    const sure = { high: ['High', 'Based on what you\'ve lifted.'], medium: ['Medium', 'Adjust after your first set.'], low: ['Low', 'Treat it as a starting point.'] }[a.sure];
+    const c = await sheet(`<h2 class="try">${same ? (a.sets[0].w ? 'Try ' + say(a.sets[0]) : 'Body weight only') : 'Try these weights'}</h2><p class="mute">${esc(name)}${same && a.sets.every(s => goal(s) === goal(a.sets[0])) ? ' · ' + esc(goal(a.sets[0])) : ''}</p>
+      ${same && a.sets.every(s => goal(s) === goal(a.sets[0])) ? '' : `<div class="lines trylist">${a.sets.map(s => `<div><span>Set ${s.n}<span class="mute small"> · ${esc(goal(s))}</span></span><b class="num">${say(s)}</b></div>`).join('')}</div>`}
+      ${a.note.length || short ? `<p>${esc([...a.note, short ? 'This may be hard with your full body weight, so use a band or an assisted machine if you need it.' : ''].filter(Boolean).join(' '))}</p>` : ''}
+      <p>${esc(why)}</p><p><b>How sure: ${sure[0]}.</b> ${sure[1]}</p>
+      <div class="gap">${btn(a.sets.length === 1 ? 'Use it for this set' : `Use for ${a.sets.length} sets`, 'go big', 'pick', 'use')}${btn('Close', '', 'pick', '')}</div>`);
+    if (c !== 'use' || S.active?.entries[ei] !== e) return;
+    for (const s of a.sets) if (e.sets[s.si] && !e.sets[s.si].done) e.sets[s.si].w = s.w;
+    saveActive(); render(); toast(same ? `${say(a.sets[0])} filled in.` : 'Weights filled in.');
   },
   async entryMenu(ei) {
     ei = +ei;

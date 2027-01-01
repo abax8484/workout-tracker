@@ -90,7 +90,7 @@ export function strength({ ex, nameOf, profile: p, majors, now = Date.now() }) {
   events.sort((a, b) => a.at - b.at);
   const have = CATS.filter(c => events.some(e => e.lift.cat === c.key)).map(c => c.key);
   const ready = !!(p?.sex && p.body);
-  if (!ready) return { ready, have, now: null, cats: {}, history: [], gain: () => null, steps: () => [] };
+  if (!ready) return { ready, have, now: null, cats: {}, history: [], gain: () => null, steps: () => [], mains: {} };
 
   const by = Object.fromEntries(CATS.map(c => [c.key, events.filter(e => e.lift.cat === c.key)]));
   // Each category uses the best set from the 90 days up to its latest one, so a program that
@@ -146,5 +146,7 @@ export function strength({ ex, nameOf, profile: p, majors, now = Date.now() }) {
       return { ...m, exId, body: lift.body, set, hit, when: when && !when.told ? when.at : null, told: !!when?.told, score: liftScore(lift, set, p, body, age) };
     }).filter((m, i, all) => { const up = all[i + 1]; return !(up && up.hit === m.hit && up.set.w === m.set.w && up.set.r === m.set.r); }); // one set can pass two at once
   };
-  return { ready, have, steps, now: cur.score, kinds: cur.kinds, cats: cur.cats, history, gain, scoreAt: t => at(t).score };
+  // Your estimated max on each main lift, for the weight suggestions.
+  const mains = Object.fromEntries(Object.entries(cur.cats).map(([k, c]) => [k, { cat: k, exId: c.exId, set: c.set, at: c.at, told: !!c.told, old: now - c.last > WINDOW, max: maxOf(c.lift, c.set, bodyAt(p, c.at)) / c.lift.part }]));
+  return { ready, have, steps, mains, now: cur.score, kinds: cur.kinds, cats: cur.cats, history, gain, scoreAt: t => at(t).score };
 }
